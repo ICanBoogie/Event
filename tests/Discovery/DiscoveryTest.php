@@ -3,15 +3,14 @@
 namespace Test\ICanBoogie\Discovery;
 
 use ICanBoogie\Event\ConfigBuilder;
+use ICanBoogie\Event\ListenerReference;
 use PHPUnit\Framework\TestCase;
 use Test\ICanBoogie\Sample\SampleSender;
-
-use function ICanBoogie\Service\ref;
 
 final class DiscoveryTest extends TestCase
 {
     /**
-     * @var array<non-empty-string, callable[]>
+     * @var array<non-empty-string, (callable|ListenerReference)[]>
      */
     private array $listeners;
 
@@ -26,15 +25,16 @@ final class DiscoveryTest extends TestCase
     {
         $this->assertEqualsCanonicalizing(
             [
-                // Static method, and invokable service, without sender
+                // Static method, invokable service, and named method on a service, without sender
                 ShippedEvent::class => [
                     [ StaticListeners::class, 'on_shipped' ],
-                    ref(DispatchService::class),
+                    new ListenerReference(DispatchService::class),
+                    new ListenerReference(DispatchService::class, 'on_shipped'),
                 ],
                 // Static method with a sender class, and invokable service with a custom reference
                 ShippedEvent::for(Courier::class) => [
                     [ StaticListeners::class, 'on_shipped_by_courier' ],
-                    ref('audit'),
+                    new ListenerReference('audit'),
                 ],
                 // Static method with a sender interface
                 ShippedEvent::for(Trackable::class) => [
@@ -42,10 +42,10 @@ final class DiscoveryTest extends TestCase
                 ],
                 // Invokable services, with and without sender
                 SampleSender\BeforeActionEvent::for(SampleSender::class) => [
-                    ref(ListenerServiceWithSender::class),
+                    new ListenerReference(ListenerServiceWithSender::class),
                 ],
                 SampleSender\BeforeActionEvent::class => [
-                    ref(ListenerServiceWithoutSender::class),
+                    new ListenerReference(ListenerServiceWithoutSender::class),
                 ],
             ],
             $this->listeners
@@ -76,7 +76,7 @@ final class DiscoveryTest extends TestCase
             ->build();
 
         $this->assertSame($explicit, $config->listeners[ShippedEvent::class][0]);
-        $this->assertCount(3, $config->listeners[ShippedEvent::class]);
+        $this->assertCount(4, $config->listeners[ShippedEvent::class]);
     }
 
     public function test_building_twice_does_not_attach_the_discovered_listeners_twice(): void

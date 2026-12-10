@@ -36,7 +36,6 @@
   },
   "require-dev": {
     "composer/pcre": "^3.2",
-    "icanboogie/service": "dev-master",
     "olvlvl/composer-attribute-collector": "^3.0",
     "phpstan/phpstan": "^2.3",
     "phpunit/phpunit": "^13.4",

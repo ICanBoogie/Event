@@ -12,15 +12,13 @@ use ReflectionType;
 
 use function class_exists;
 use function interface_exists;
-use function ICanBoogie\Service\ref;
 
 /**
  * Builds a {@see Config} of event listeners.
  *
  * Listeners can be attached explicitly with {@see attach()} and {@see attach_to()}, or discovered
- * with {@see enable_discovery()}. Listeners are callables, to reference a service use
- * `ICanBoogie\Service\ref()`. The resulting {@see Config} can be given to the `EventCollection`
- * constructor or to `attach_many()`.
+ * with {@see enable_discovery()}. Listeners are callables or {@see ListenerReference}s. The
+ * resulting {@see Config} can be given to the `EventCollection` constructor or to `attach_many()`.
  *
  * ```php
  * $config = (new ConfigBuilder())
@@ -40,7 +38,7 @@ final class ConfigBuilder implements Builder
     }
 
     /**
-     * @var array<non-empty-string, callable[]>
+     * @var array<non-empty-string, (callable|ListenerReference)[]>
      */
     private array $listeners = [];
 
@@ -65,11 +63,11 @@ final class ConfigBuilder implements Builder
 
     /**
      * @param class-string<Event> $event_class
-     * @param callable $listener
+     * @param callable|ListenerReference $listener
      *
      * @return $this
      */
-    public function attach(string $event_class, callable $listener): self
+    public function attach(string $event_class, callable|ListenerReference $listener): self
     {
         $this->listeners[$event_class][] = $listener;
 
@@ -79,11 +77,11 @@ final class ConfigBuilder implements Builder
     /**
      * @param class-string $sender_class
      * @param class-string<Event> $event_class
-     * @param callable $listener
+     * @param callable|ListenerReference $listener
      *
      * @return $this
      */
-    public function attach_to(string $sender_class, string $event_class, callable $listener): self
+    public function attach_to(string $sender_class, string $event_class, callable|ListenerReference $listener): self
     {
         $this->listeners[$event_class::for($sender_class)][] = $listener;
 
@@ -120,9 +118,9 @@ final class ConfigBuilder implements Builder
     /**
      * Attaches the methods marked with the {@see Listener} attribute.
      *
-     * @throws LogicException if the attribute collector is not available, a non-static method is not `__invoke()`,
-     * a method has more than two parameters, or the parameter types are not suitable (the first must be an
-     * {@see Event}, the second a loadable class or interface).
+     * @throws LogicException if the attribute collector is not available, a method has more than two
+     * parameters, or the parameter types are not suitable (the first must be an {@see Event}, the
+     * second a loadable class or interface).
      */
     private function discover_listeners(): void
     {
@@ -135,15 +133,13 @@ final class ConfigBuilder implements Builder
             $method = new ReflectionMethod($target->class, $target->name);
 
             if ($method->isStatic()) {
-                /** @var array{ class-string, non-empty-string } $listener */
+                /** @var callable $listener */
                 $listener = [ $target->class, $target->name ];
             } else {
-                if ($target->name !== '__invoke') {
-                    throw new LogicException("Only invokable classes can be attached");
-                }
-
-                /* @var callable $listener * */
-                $listener = ref($target->attribute->ref ?? $target->class);
+                $listener = new ListenerReference(
+                    $target->attribute->ref ?? $target->class,
+                    $target->name,
+                );
             }
 
             $parameters = $method->getParameters();
@@ -152,11 +148,11 @@ final class ConfigBuilder implements Builder
             /** @var class-string<Event> $event_class */
 
             match (count($parameters)) {
-                1 => $this->attach($event_class, $listener), // @phpstan-ignore-line
+                1 => $this->attach($event_class, $listener),
                 2 => $this->attach_to(
                     self::ensure_class($parameters[1]->getType()),
                     $event_class,
-                    $listener, // @phpstan-ignore-line
+                    $listener,
                 ),
                 default => throw new LogicException("Too many parameters for $target->class::$target->name")
             };

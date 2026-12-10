@@ -10,4 +10,9 @@ final class DispatchService
     public function __invoke(ShippedEvent $event): void
     {
     }
+
+    #[Listener]
+    public function on_shipped(ShippedEvent $event): void
+    {
+    }
 }

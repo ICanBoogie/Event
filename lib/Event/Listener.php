@@ -9,8 +9,8 @@ use Attribute;
  *
  * The event type is inferred from the first parameter of the method. An optional second parameter
  * gives the type of the sender (class or interface) the listener is attached to. Static methods are
- * attached as `[class, method]`; non-static methods must be `__invoke()` and are resolved as
- * services, see {@see self::$ref}.
+ * attached as `[class, method]`; non-static methods are attached as {@see ListenerReference} and
+ * resolved from the container, see {@see self::$ref}.
  *
  * Marked methods are collected by {@see ConfigBuilder::enable_discovery()}.
  */

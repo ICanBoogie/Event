@@ -7,6 +7,7 @@ use Closure;
 use Generator;
 use ICanBoogie\Event\Config;
 use ICanBoogie\Event\Detach;
+use ICanBoogie\Event\ListenerReference;
 use IteratorAggregate;
 use LogicException;
 use ReflectionException;
@@ -169,9 +170,24 @@ class EventCollection implements IteratorAggregate
      */
     public function attach_many(Config $config): void
     {
+        $resolved = [];
+
+        foreach ($config->listeners as $type => $type_listeners) {
+            foreach ($type_listeners as $listener) {
+                if ($listener instanceof ListenerReference) {
+                    throw new LogicException(
+                        "Unresolved ListenerReference '{$listener->id}::{$listener->method}'; resolve references before passing Config to EventCollection."
+                    );
+                }
+
+                /** @var callable(Event, ?object): void $listener */
+                $resolved[$type][] = $listener;
+            }
+        }
+
         $listeners = &$this->listeners;
-        $intersect = array_intersect_key($config->listeners, $listeners);
-        $listeners += array_diff_key($config->listeners, $listeners);
+        $intersect = array_intersect_key($resolved, $listeners);
+        $listeners += array_diff_key($resolved, $listeners);
 
         foreach ($intersect as $type => $type_listeners) {
             $listeners[$type] = array_merge($listeners[$type], $type_listeners);
