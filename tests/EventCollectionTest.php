@@ -2,9 +2,12 @@
 
 namespace Test\ICanBoogie;
 
+use ICanBoogie\Event;
 use ICanBoogie\Event\Config;
+use ICanBoogie\Event\ListenerWrapper;
 use ICanBoogie\EventCollection;
 use ICanBoogie\EventCollectionProvider;
+use ICanBoogie\EventProfiler;
 use LogicException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -294,5 +297,79 @@ final class EventCollectionTest extends TestCase
         $events = new EventCollection();
 
         $this->assertInstanceOf(Traversable::class, $events->getIterator());
+    }
+
+    public function test_listener_wrapper_is_unwrapped_for_profiler(): void
+    {
+        EventProfiler::reset_calls();
+
+        $inner = static function (Event $event): void {
+        };
+
+        $wrapper = new class ($inner) implements ListenerWrapper {
+            /** @var ?callable */
+            private mixed $resolved = null;
+
+            /**
+             * @param callable(Event, ?object): void $target
+             */
+            public function __construct(
+                private readonly mixed $target,
+            ) {
+            }
+
+            public function __invoke(Event $event, ?object $sender = null): void
+            {
+                $this->resolved = $this->target;
+                /** @var callable(Event, ?object): void $target */
+                $target = $this->target;
+                $target($event, $sender);
+            }
+
+            public function unwrap(): ?callable
+            {
+                return $this->resolved;
+            }
+        };
+
+        $events = new EventCollection(new Config([ SampleEvent::class => [ $wrapper ] ]));
+        EventCollectionProvider::define(fn(): EventCollection => $events);
+        emit(new SampleEvent());
+
+        $actual = iterator_to_array(EventProfiler::iter_calls());
+
+        $this->assertCount(1, $actual);
+        $this->assertSame($inner, $actual[0]->listener);
+    }
+
+    public function test_listener_wrapper_falls_back_to_wrapper_when_unresolved(): void
+    {
+        EventProfiler::reset_calls();
+
+        $wrapper = new class () implements ListenerWrapper {
+            public function __invoke(Event $event, ?object $sender = null): void
+            {
+                throw new RuntimeException('boom');
+            }
+
+            public function unwrap(): ?callable
+            {
+                return null;
+            }
+        };
+
+        $events = new EventCollection(new Config([ SampleEvent::class => [ $wrapper ] ]));
+        EventCollectionProvider::define(fn(): EventCollection => $events);
+
+        try {
+            emit(new SampleEvent());
+            $this->fail('Expected RuntimeException');
+        } catch (RuntimeException) {
+        }
+
+        $actual = iterator_to_array(EventProfiler::iter_calls());
+
+        $this->assertCount(1, $actual);
+        $this->assertSame($wrapper, $actual[0]->listener);
     }
 }

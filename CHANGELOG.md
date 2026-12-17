@@ -8,6 +8,7 @@ PHP 8.4+, `icanboogie/config`
 
 ### New features
 
+- Added `ICanBoogie\Event\ListenerWrapper` so `EventCollection` unwraps proxy/lazy listeners when recording calls in `EventProfiler`.
 - `ConfigBuilder` implements `ICanBoogie\Config\Builder`, its fragments are named `event`.
 - `ConfigBuilder::enable_discovery()` and `disable_discovery()` control whether the methods marked with `#[Listener]` are
   attached when the config is built, after the listeners attached explicitly.

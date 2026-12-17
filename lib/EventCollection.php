@@ -8,6 +8,7 @@ use Generator;
 use ICanBoogie\Event\Config;
 use ICanBoogie\Event\Detach;
 use ICanBoogie\Event\ListenerReference;
+use ICanBoogie\Event\ListenerWrapper;
 use IteratorAggregate;
 use LogicException;
 use ReflectionException;
@@ -441,11 +442,15 @@ class EventCollection implements IteratorAggregate
 
     private function resolve_original_listener(callable $listener): callable
     {
-        if (!is_object($listener) || empty($this->original_listeners[$listener])) {
-            return $listener;
+        if (is_object($listener) && !empty($this->original_listeners[$listener])) {
+            $listener = $this->original_listeners[$listener];
         }
 
-        return $this->original_listeners[$listener];
+        if ($listener instanceof ListenerWrapper) {
+            return $listener->unwrap() ?? $listener;
+        }
+
+        return $listener;
     }
 
     /**
